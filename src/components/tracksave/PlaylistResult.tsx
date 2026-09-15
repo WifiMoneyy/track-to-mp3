@@ -59,6 +59,7 @@ export function PlaylistResult({ playlist }: { playlist: NormalizedPlaylist }) {
 
   const allSelected = selected.size > 0 && selected.size === playlist.tracks.length;
   const shown = useMemo(() => playlist.tracks.slice(0, visible), [playlist.tracks, visible]);
+  const anyEligible = playlist.tracks.some((t) => t.downloadEligible);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -83,30 +84,37 @@ export function PlaylistResult({ playlist }: { playlist: NormalizedPlaylist }) {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() =>
-              setSelected(allSelected ? new Set() : new Set(playlist.tracks.map((t) => t.id)))
-            }
-            className="text-[13px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
-          >
-            {allSelected ? "Clear selection" : "Select all"}
-          </button>
-          <span className="text-[13px] text-muted-foreground">{selected.size} selected</span>
+      {anyEligible ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() =>
+                setSelected(allSelected ? new Set() : new Set(playlist.tracks.map((t) => t.id)))
+              }
+              className="text-[13px] text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            >
+              {allSelected ? "Clear selection" : "Select all"}
+            </button>
+            <span className="text-[13px] text-muted-foreground">{selected.size} selected</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <QualitySelector value={bitrate} onChange={setBitrate} />
+            <button
+              type="button"
+              disabled={selected.size === 0}
+              className="inline-flex h-9 items-center rounded-[9px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-all duration-150 hover:brightness-110 active:scale-[0.97] disabled:opacity-40"
+            >
+              Download all
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <QualitySelector value={bitrate} onChange={setBitrate} />
-          <button
-            type="button"
-            disabled={selected.size === 0}
-            className="inline-flex h-9 items-center rounded-[9px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-all duration-150 hover:brightness-110 active:scale-[0.97] disabled:opacity-40"
-          >
-            Download all
-          </button>
-        </div>
-      </div>
+      ) : (
+        <p className="mt-4 text-[12.5px] leading-relaxed text-muted-foreground">
+          {playlist.tracks[0]?.ineligibleReason ??
+            "Tracks from this source aren't available for conversion."}
+        </p>
+      )}
 
       <ul className="mt-2">
         {shown.map((track, i) => (

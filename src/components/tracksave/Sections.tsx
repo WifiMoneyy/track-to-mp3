@@ -59,7 +59,7 @@ export function Features() {
 export const FAQ_ITEMS = [
   {
     q: "What links are supported?",
-    a: `${BRAND.name} reads YouTube video links and direct audio file links today. Spotify links are recognised for identification, and more sources are planned.`,
+    a: `${BRAND.name} reads YouTube video links, Spotify track, album and playlist links (for identification), and direct audio file links. More sources are planned.`,
   },
   {
     q: "Can I convert Spotify songs?",
