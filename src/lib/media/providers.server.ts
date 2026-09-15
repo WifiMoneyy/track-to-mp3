@@ -199,13 +199,24 @@ async function spotifyPlaylist(link: ParsedLink): Promise<AnalyzeResult> {
   const tracks: NormalizedTrack[] = [];
   let path: string | null = `/playlists/${encodeURIComponent(link.id)}/tracks?limit=100&fields=${fields}`;
   while (path && tracks.length < PLAYLIST_TRACK_CAP) {
-    const page: SPlaylistItems = await spotifyFetch<SPlaylistItems>(path);
+    let page: SPlaylistItems;
+    try {
+      page = await spotifyFetch<SPlaylistItems>(path);
+    } catch (error) {
+      // Spotify serves playlist details but withholds items for editorial,
+      // algorithmic and profile-hidden playlists.
+      if (error instanceof MediaError && (error.code === "restricted" || error.code === "unavailable")) {
+        throw new MediaError("playlist_tracks_restricted");
+      }
+      throw error;
+    }
     for (const item of page.items ?? []) {
       const mapped = item.track ? toSpotifyTrack(item.track) : null;
       if (mapped) tracks.push(mapped);
     }
     path = page.next ? page.next.replace("https://api.spotify.com/v1", "") : null;
   }
+  if (!tracks.length) throw new MediaError("playlist_tracks_restricted");
 
   return {
     kind: "playlist",
