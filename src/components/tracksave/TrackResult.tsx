@@ -28,12 +28,18 @@ export function TrackResult({ track }: { track: NormalizedTrack }) {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <QualitySelector value={bitrate} onChange={setBitrate} />
-        <div className="flex justify-end">
-          <DownloadButton track={track} bitrate={bitrate} />
+      {track.downloadEligible ? (
+        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <QualitySelector value={bitrate} onChange={setBitrate} />
+          <div className="flex justify-end">
+            <DownloadButton track={track} bitrate={bitrate} />
+          </div>
         </div>
-      </div>
+      ) : (
+        <p className="mt-4 border-t border-border pt-4 text-[12.5px] leading-relaxed text-muted-foreground">
+          {track.ineligibleReason ?? "This audio isn't available for conversion."}
+        </p>
+      )}
     </article>
   );
 }
