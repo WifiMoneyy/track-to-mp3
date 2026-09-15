@@ -34,7 +34,9 @@ export function TrackResult({ track }: { track: NormalizedTrack }) {
           {isDemoTrack(track) ? (
             <QualitySelector value={bitrate} onChange={setBitrate} />
           ) : (
-            <span className="text-[12.5px] text-muted-foreground">High quality MP3</span>
+            <span className="text-[12.5px] text-muted-foreground">
+              30-second preview clip (MP3) — the full song isn't available
+            </span>
           )}
           <div className="flex justify-end">
             <DownloadButton track={track} bitrate={bitrate} />

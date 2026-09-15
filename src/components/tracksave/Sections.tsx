@@ -63,7 +63,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: "Can I convert Spotify songs?",
-    a: "A Spotify link is used to identify the song — title, artist, album, year and artwork come from Spotify's official API. The audio file itself is prepared by an external music service, never taken from Spotify's protected streams. Only convert songs you have the right to download.",
+    a: "A Spotify link is used to identify the song — title, artist, album, year and artwork come from Spotify's official API. The audio comes from an external music service, never from Spotify's protected streams, and that service only provides a 30-second preview clip, not the full song. Only convert music you have the right to download.",
   },
   {
     q: "Can I download playlists?",

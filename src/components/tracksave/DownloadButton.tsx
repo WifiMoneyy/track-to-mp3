@@ -23,6 +23,9 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
   const done = conversion.stage === "ready";
   const failed = conversion.stage === "failed";
   const demo = isDemoTrack(track);
+  // Spotify's music source only ever returns a 30-second preview clip, never the full song.
+  const previewOnly = !demo && track.source === "spotify";
+  const label = previewOnly ? "Download preview" : "Download MP3";
 
   const base =
     size === "sm"
@@ -50,19 +53,24 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
               className={`inline-flex items-center gap-1.5 font-semibold text-primary ${base} border border-primary/35 bg-primary/10 transition-all duration-150 hover:bg-primary/20 active:scale-[0.97]`}
             >
               <SuccessCheck />
-              Download MP3
+              {label}
             </a>
           ) : (
             <span
               className={`inline-flex items-center gap-1.5 font-semibold text-primary ${base} border border-primary/35 bg-primary/10`}
             >
               <SuccessCheck />
-              {demo ? "Ready (demo)" : "Download MP3"}
+              {demo ? "Ready (demo)" : label}
             </span>
           )}
           {demo && (
             <span className="text-[11px] text-muted-foreground">
               Demo mode — no audio file was produced.
+            </span>
+          )}
+          {previewOnly && (
+            <span className="text-[11px] text-muted-foreground">
+              30-second preview only — not the full song.
             </span>
           )}
         </div>
@@ -85,7 +93,7 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
           className={`inline-flex items-center gap-1.5 bg-primary font-semibold text-primary-foreground transition-all duration-150 hover:brightness-110 active:scale-[0.97] ${base}`}
         >
           <Download className="h-3.5 w-3.5" />
-          Download MP3
+          {label}
         </button>
       )}
     </div>
