@@ -44,6 +44,7 @@ export type MediaErrorCode =
   | "restricted"
   | "spotify_not_configured"
   | "not_downloadable"
+  | "no_match"
   | "audio_not_found"
   | "conversion_failed"
   | "rate_limited"
@@ -90,6 +91,10 @@ export const ERROR_COPY: Record<MediaErrorCode, { title: string; body: string }>
   not_downloadable: {
     title: "This audio can't be converted.",
     body: "We only convert audio when downloading it is permitted by the source.",
+  },
+  no_match: {
+    title: "We couldn't find a matching version of this song.",
+    body: "Nothing we found matches the exact length of this track, so we won't hand you the wrong song. Try another link.",
   },
   audio_not_found: {
     title: "This song isn't available to convert.",
