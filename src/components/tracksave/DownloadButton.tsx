@@ -23,6 +23,9 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
   const done = conversion.stage === "ready";
   const failed = conversion.stage === "failed";
   const demo = isDemoTrack(track);
+  // Spotify's music source only ever returns a 30-second preview clip, never the full song.
+  const previewOnly = !demo && track.source === "spotify";
+  const label = previewOnly ? "Download preview" : "Download MP3";
 
   const base =
     size === "sm"
