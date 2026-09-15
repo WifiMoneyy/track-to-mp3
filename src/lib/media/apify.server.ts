@@ -97,5 +97,29 @@ export async function resolveSpotifyAudio(trackUrl: string): Promise<ResolvedAud
     throw new MediaError("conversion_failed");
   }
 
+  // The resolver often hands back a link the CDN cannot actually serve, so we
+  // check it here instead of letting the browser open a broken download.
+  await assertPlayable(media.url);
+
   return { url: media.url, title: result.title ?? null, artist: result.author ?? null };
+}
+
+async function assertPlayable(url: string): Promise<void> {
+  let probe: Response;
+  try {
+    probe = await fetch(url, { headers: { Range: "bytes=0-1" }, redirect: "follow" });
+  } catch {
+    throw new MediaError("network");
+  }
+  const type = probe.headers.get("content-type") ?? "";
+  try {
+    await probe.body?.cancel();
+  } catch {
+    /* ignore */
+  }
+  if (probe.status === 404 || type.includes("application/json")) {
+    throw new MediaError("audio_not_found");
+  }
+  if (probe.status === 429) throw new MediaError("rate_limited");
+  if (!probe.ok && probe.status !== 206) throw new MediaError("conversion_failed");
 }
