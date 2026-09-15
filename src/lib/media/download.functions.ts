@@ -13,6 +13,7 @@ const inputSchema = z.object({
   url: z.string().min(1).max(2048),
   title: z.string().min(1).max(300),
   artist: z.string().min(1).max(300),
+  duration: z.number().int().positive().max(36_000).nullable().optional(),
 });
 
 // Conversion is far more expensive than analysis, so it gets a tighter limit.
@@ -29,6 +30,10 @@ function rateLimited(key: string): boolean {
   return recent.length > MAX_PER_WINDOW;
 }
 
+function proxy(src: string, filename: string): string {
+  return `/api/public/audio?src=${encodeURIComponent(src)}&name=${encodeURIComponent(filename)}`;
+}
+
 export const prepareDownload = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data }): Promise<DownloadResponse> => {
@@ -37,16 +42,49 @@ export const prepareDownload = createServerFn({ method: "POST" })
     if (rateLimited(ip)) return { ok: false, code: "rate_limited" };
 
     const link = parseLink(data.url);
-    if (!link || link.source !== "spotify" || link.type !== "track") {
-      return { ok: false, code: "not_downloadable" };
-    }
+    if (!link) return { ok: false, code: "not_downloadable" };
+    const filename = sanitizeFilename(data.artist, data.title);
 
     try {
+      const { findYouTubeMatch, downloadYouTubeAudio, DURATION_TOLERANCE_S } = await import(
+        "./youtube.server"
+      );
+
+      // A YouTube link already names the exact video, so no search is needed.
+      if (link.source === "youtube" && link.type === "track") {
+        const audio = await downloadYouTubeAudio(link.id);
+        return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+      }
+
+      if (link.source !== "spotify" || link.type !== "track") {
+        return { ok: false, code: "not_downloadable" };
+      }
+
+      // Spotify identifies the song; the audio comes from a matching YouTube
+      // upload, confirmed by duration so we never return a different song.
+      if (data.duration) {
+        try {
+          const match = await findYouTubeMatch(data.title, data.artist, data.duration);
+          const audio = await downloadYouTubeAudio(match.videoId);
+          if (
+            audio.durationSeconds !== null &&
+            Math.abs(audio.durationSeconds - data.duration) > DURATION_TOLERANCE_S
+          ) {
+            return { ok: false, code: "no_match" };
+          }
+          return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+        } catch (error) {
+          // A genuine mismatch is final; a failing service falls back below.
+          if (error instanceof MediaError && error.code === "no_match") {
+            return { ok: false, code: "no_match" };
+          }
+          console.error("YouTube match failed, falling back", error);
+        }
+      }
+
       const { resolveSpotifyAudio } = await import("./apify.server");
       const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
-      const filename = sanitizeFilename(data.artist, data.title);
-      const downloadUrl = `/api/public/audio?src=${encodeURIComponent(audio.url)}&name=${encodeURIComponent(filename)}`;
-      return { ok: true, downloadUrl, filename };
+      return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
     } catch (error) {
       if (error instanceof MediaError) return { ok: false, code: error.code };
       console.error("prepareDownload failed", error);

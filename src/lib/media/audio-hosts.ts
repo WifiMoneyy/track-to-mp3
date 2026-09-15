@@ -1,5 +1,5 @@
 /** Domains the audio resolver is allowed to stream files from. */
-const ALLOWED_SUFFIXES = ["zm.io.vn"];
+const ALLOWED_SUFFIXES = ["zm.io.vn", "api.apify.com"];
 
 export function isAllowedAudioHost(hostname: string): boolean {
   const host = hostname.toLowerCase();

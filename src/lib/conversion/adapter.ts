@@ -66,15 +66,20 @@ const demoAdapter: ConversionAdapter = {
   },
 };
 
-/** Spotify tracks resolve to a real audio file through the Apify actor. */
-const liveSpotifyAdapter: ConversionAdapter = {
+/** Spotify and YouTube tracks resolve to a real audio file through Apify. */
+const liveAdapter: ConversionAdapter = {
   mode: "live",
   async convert(track, _bitrate, onUpdate) {
     const { prepareDownload } = await import("../media/download.functions");
     onUpdate({ stage: "preparing", progress: 0.12 });
     onUpdate({ stage: "converting", progress: 0.55 });
     const response = await prepareDownload({
-      data: { url: track.sourceUrl, title: track.title, artist: track.artist },
+      data: {
+        url: track.sourceUrl,
+        title: track.title,
+        artist: track.artist,
+        duration: track.duration,
+      },
     });
     if (!response.ok) throw new Error(response.code);
     onUpdate({ stage: "metadata", progress: 0.9 });
@@ -84,7 +89,7 @@ const liveSpotifyAdapter: ConversionAdapter = {
 };
 
 export function adapterFor(track: NormalizedTrack): ConversionAdapter {
-  return track.source === "spotify" ? liveSpotifyAdapter : demoAdapter;
+  return track.source === "spotify" || track.source === "youtube" ? liveAdapter : demoAdapter;
 }
 
 export function isDemoTrack(track: NormalizedTrack): boolean {
