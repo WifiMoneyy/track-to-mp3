@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AUDIO_HOST_ALLOWLIST } from "@/lib/media/apify.server";
+import { AUDIO_HOST_ALLOWLIST } from "@/lib/media/audio-hosts";
 
 /**
  * Streams a resolved audio file back to the browser with a clean filename.

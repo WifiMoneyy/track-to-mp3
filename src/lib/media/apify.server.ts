@@ -1,3 +1,4 @@
+import { AUDIO_HOST_ALLOWLIST } from "./audio-hosts";
 import { MediaError } from "./types";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/apify";
