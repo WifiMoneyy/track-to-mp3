@@ -1,0 +1,39 @@
+import { useState } from "react";
+
+import { DEFAULT_BITRATE, type Bitrate, type NormalizedTrack } from "@/lib/media/types";
+import { formatDuration } from "@/lib/media/parse";
+import { SourceBadge } from "./SourceIcon";
+import { QualitySelector } from "./QualitySelector";
+import { DownloadButton } from "./DownloadButton";
+import { Artwork } from "./Artwork";
+
+export function TrackResult({ track }: { track: NormalizedTrack }) {
+  const [bitrate, setBitrate] = useState<Bitrate>(DEFAULT_BITRATE);
+  const meta = [track.album, track.year ? String(track.year) : null].filter(Boolean).join(" • ");
+
+  return (
+    <article className="animate-rise rounded-[12px] border border-border bg-card p-4 sm:p-5">
+      <div className="flex gap-4">
+        <Artwork src={track.artwork} alt="" className="h-[68px] w-[68px] sm:h-[88px] sm:w-[88px]" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[17px] font-semibold tracking-[-0.01em] text-foreground">
+            {track.title}
+          </h2>
+          <p className="mt-0.5 truncate text-[14px] text-muted-foreground">{track.artist}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] text-muted-foreground">
+            {meta && <span className="truncate">{meta}</span>}
+            {track.duration != null && <span>{formatDuration(track.duration)}</span>}
+            <SourceBadge source={track.source} />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <QualitySelector value={bitrate} onChange={setBitrate} />
+        <div className="flex justify-end">
+          <DownloadButton track={track} bitrate={bitrate} />
+        </div>
+      </div>
+    </article>
+  );
+}
