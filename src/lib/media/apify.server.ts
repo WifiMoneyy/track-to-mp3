@@ -5,8 +5,6 @@ const GATEWAY_URL = "https://connector-gateway.lovable.dev/apify";
 const ACTOR_ID = "D50jl7rp34h8YHRWg"; // easyapi/spotify-music-mp3-downloader
 const RUN_TIMEOUT_MS = 120_000;
 
-/** Hosts the actor serves finished audio from. Used to lock down the proxy. */
-export const AUDIO_HOST_ALLOWLIST = new Set(["cdn-spotify.zm.io.vn"]);
 
 interface ActorMedia {
   url?: string;
