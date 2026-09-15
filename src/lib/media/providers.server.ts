@@ -1,3 +1,4 @@
+import { isApifyConfigured } from "./apify.server";
 import { MediaError, type AnalyzeResult, type NormalizedTrack } from "./types";
 import type { ParsedLink } from "./parse";
 
@@ -143,6 +144,7 @@ function yearOf(date?: string): number | null {
 
 function toSpotifyTrack(t: STrack): NormalizedTrack | null {
   if (!t.id || !t.name) return null; // local files, removed entries, episodes
+  const eligible = isApifyConfigured();
   return {
     id: `spotify:${t.id}`,
     title: t.name,
@@ -153,8 +155,8 @@ function toSpotifyTrack(t: STrack): NormalizedTrack | null {
     duration: t.duration_ms ? Math.round(t.duration_ms / 1000) : null,
     source: "spotify",
     sourceUrl: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
-    downloadEligible: false,
-    ineligibleReason: SPOTIFY_INELIGIBLE,
+    downloadEligible: eligible,
+    ...(eligible ? {} : { ineligibleReason: SPOTIFY_INELIGIBLE }),
   };
 }
 
