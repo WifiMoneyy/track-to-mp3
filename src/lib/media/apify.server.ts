@@ -1,4 +1,4 @@
-import { AUDIO_HOST_ALLOWLIST } from "./audio-hosts";
+import { isAllowedAudioHost } from "./audio-hosts";
 import { MediaError } from "./types";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/apify";
@@ -92,7 +92,7 @@ export async function resolveSpotifyAudio(trackUrl: string): Promise<ResolvedAud
   } catch {
     throw new MediaError("conversion_failed");
   }
-  if (!AUDIO_HOST_ALLOWLIST.has(host)) {
+  if (!isAllowedAudioHost(host)) {
     console.error(`Apify returned audio from unexpected host: ${host}`);
     throw new MediaError("conversion_failed");
   }

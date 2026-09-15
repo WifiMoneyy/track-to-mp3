@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AUDIO_HOST_ALLOWLIST } from "@/lib/media/audio-hosts";
+import { isAllowedAudioHost } from "@/lib/media/audio-hosts";
 
 /**
  * Streams a resolved audio file back to the browser with a clean filename.
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/api/public/audio")({
         } catch {
           return new Response("Invalid source", { status: 400 });
         }
-        if (target.protocol !== "https:" || !AUDIO_HOST_ALLOWLIST.has(target.hostname)) {
+        if (target.protocol !== "https:" || !isAllowedAudioHost(target.hostname)) {
           return new Response("Source not allowed", { status: 403 });
         }
 
