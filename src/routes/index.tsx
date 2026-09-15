@@ -89,8 +89,8 @@ function Home() {
           {IS_DEMO_CONVERSION && (
             <>
               {" "}
-              Conversion currently runs in demo mode — the flow is complete, but no audio file is
-              produced yet.
+              YouTube and direct links still run in demo mode — the flow is complete, but no audio
+              file is produced for them yet.
             </>
           )}
         </p>

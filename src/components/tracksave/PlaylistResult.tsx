@@ -99,7 +99,9 @@ export function PlaylistResult({ playlist }: { playlist: NormalizedPlaylist }) {
             <span className="text-[13px] text-muted-foreground">{selected.size} selected</span>
           </div>
           <div className="flex items-center gap-3">
-            <QualitySelector value={bitrate} onChange={setBitrate} />
+            {playlist.source !== "spotify" && (
+              <QualitySelector value={bitrate} onChange={setBitrate} />
+            )}
             <button
               type="button"
               disabled={selected.size === 0}

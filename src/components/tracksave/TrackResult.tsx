@@ -6,6 +6,7 @@ import { SourceBadge } from "./SourceIcon";
 import { QualitySelector } from "./QualitySelector";
 import { DownloadButton } from "./DownloadButton";
 import { Artwork } from "./Artwork";
+import { isDemoTrack } from "@/lib/conversion/adapter";
 
 export function TrackResult({ track }: { track: NormalizedTrack }) {
   const [bitrate, setBitrate] = useState<Bitrate>(DEFAULT_BITRATE);
@@ -30,7 +31,11 @@ export function TrackResult({ track }: { track: NormalizedTrack }) {
 
       {track.downloadEligible ? (
         <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <QualitySelector value={bitrate} onChange={setBitrate} />
+          {isDemoTrack(track) ? (
+            <QualitySelector value={bitrate} onChange={setBitrate} />
+          ) : (
+            <span className="text-[12.5px] text-muted-foreground">High quality MP3</span>
+          )}
           <div className="flex justify-end">
             <DownloadButton track={track} bitrate={bitrate} />
           </div>

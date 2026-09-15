@@ -14,6 +14,7 @@ import { Route as CopyrightRouteImport } from './routes/copyright'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ApiPublicAudioRouteImport } from './routes/api/public/audio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAudioRoute = ApiPublicAudioRouteImport.update({
+  id: '/api/public/audio',
+  path: '/api/public/audio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/api/public/audio': typeof ApiPublicAudioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/api/public/audio': typeof ApiPublicAudioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,22 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/api/public/audio': typeof ApiPublicAudioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/copyright' | '/faq' | '/privacy' | '/terms'
+  fullPaths:
+    '/' | '/copyright' | '/faq' | '/privacy' | '/terms' | '/api/public/audio'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/copyright' | '/faq' | '/privacy' | '/terms'
-  id: '__root__' | '/' | '/copyright' | '/faq' | '/privacy' | '/terms'
+  to: '/' | '/copyright' | '/faq' | '/privacy' | '/terms' | '/api/public/audio'
+  id:
+    | '__root__'
+    | '/'
+    | '/copyright'
+    | '/faq'
+    | '/privacy'
+    | '/terms'
+    | '/api/public/audio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +94,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicAudioRoute: typeof ApiPublicAudioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/audio': {
+      id: '/api/public/audio'
+      path: '/api/public/audio'
+      fullPath: '/api/public/audio'
+      preLoaderRoute: typeof ApiPublicAudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +150,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
+  ApiPublicAudioRoute: ApiPublicAudioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
