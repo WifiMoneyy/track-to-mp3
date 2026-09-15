@@ -59,11 +59,11 @@ export function Features() {
 export const FAQ_ITEMS = [
   {
     q: "What links are supported?",
-    a: `${BRAND.name} reads YouTube video links, Spotify track, album and playlist links (for identification), and direct audio file links. More sources are planned.`,
+    a: `${BRAND.name} reads Spotify track, album and playlist links, YouTube video links, and direct audio file links. More sources are planned.`,
   },
   {
     q: "Can I convert Spotify songs?",
-    a: "No. Spotify links can be used to identify a track — its title, artist, album and artwork — but Spotify audio is DRM protected. We do not bypass Spotify's protection, authentication or streams, and we never download protected Spotify audio.",
+    a: "A Spotify link is used to identify the song — title, artist, album, year and artwork come from Spotify's official API. The audio file itself is prepared by an external music service, never taken from Spotify's protected streams. Only convert songs you have the right to download.",
   },
   {
     q: "Can I download playlists?",
