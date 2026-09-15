@@ -74,6 +74,10 @@ export const ERROR_COPY: Record<MediaErrorCode, { title: string; body: string }>
     title: "This playlist is private.",
     body: "Only public playlists can be read. Ask the owner to make it public, or try another link.",
   },
+  playlist_tracks_restricted: {
+    title: "Spotify won't share this playlist's songs.",
+    body: "Spotify blocks the track list for editorial, algorithmic and profile-hidden playlists. Open the playlist in Spotify, choose Add to profile, or paste a single track link instead.",
+  },
   restricted: {
     title: "This media is restricted.",
     body: "Age or region limits prevent us from reading it.",
