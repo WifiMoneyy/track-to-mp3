@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 
-import { conversionAdapter, type ConversionResult, type ConversionStage } from "./adapter";
+import { adapterFor, type ConversionResult, type ConversionStage } from "./adapter";
 import type { Bitrate, NormalizedTrack } from "../media/types";
 
 export interface ConversionState {
@@ -22,7 +22,7 @@ export function useConversion() {
     abortRef.current = controller;
     setState({ ...initial, stage: "preparing" });
     try {
-      const result = await conversionAdapter.convert(
+      const result = await adapterFor(track).convert(
         track,
         bitrate,
         (u) => setState((s) => ({ ...s, stage: u.stage, progress: u.progress })),
@@ -31,7 +31,12 @@ export function useConversion() {
       setState({ stage: "ready", progress: 1, result, error: null });
     } catch (error) {
       if ((error as Error)?.name === "AbortError") return;
-      setState({ stage: "failed", progress: 0, result: null, error: "conversion_failed" });
+      setState({
+        stage: "failed",
+        progress: 0,
+        result: null,
+        error: (error as Error)?.message || "conversion_failed",
+      });
     }
   }, []);
 

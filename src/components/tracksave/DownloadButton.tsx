@@ -1,8 +1,8 @@
 import { Download, RotateCcw } from "lucide-react";
 
 import { useConversion } from "@/lib/conversion/useConversion";
-import { IS_DEMO_CONVERSION } from "@/lib/conversion/adapter";
-import type { Bitrate, NormalizedTrack } from "@/lib/media/types";
+import { isDemoTrack } from "@/lib/conversion/adapter";
+import { ERROR_COPY, type Bitrate, type MediaErrorCode, type NormalizedTrack } from "@/lib/media/types";
 import { ConversionProgress, SuccessCheck } from "./ConversionProgress";
 
 interface Props {
@@ -12,11 +12,17 @@ interface Props {
   onStateChange?: (stage: string) => void;
 }
 
+function failureText(code: string | null): string {
+  if (code && code in ERROR_COPY) return ERROR_COPY[code as MediaErrorCode].title;
+  return ERROR_COPY.conversion_failed.title;
+}
+
 export function DownloadButton({ track, bitrate, size = "md" }: Props) {
   const conversion = useConversion();
   const busy = ["preparing", "converting", "metadata"].includes(conversion.stage);
   const done = conversion.stage === "ready";
   const failed = conversion.stage === "failed";
+  const demo = isDemoTrack(track);
 
   const base =
     size === "sm"
@@ -37,27 +43,41 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
         <ConversionProgress stage={conversion.stage} progress={conversion.progress} />
       ) : done ? (
         <div className="flex flex-col items-end gap-1">
-          <span
-            className={`inline-flex items-center gap-1.5 font-semibold text-primary ${base} border border-primary/35 bg-primary/10`}
-          >
-            <SuccessCheck />
-            {IS_DEMO_CONVERSION ? "Ready (demo)" : "Download MP3"}
-          </span>
-          {IS_DEMO_CONVERSION && (
+          {conversion.result?.downloadUrl ? (
+            <a
+              href={conversion.result.downloadUrl}
+              download={conversion.result.filename}
+              className={`inline-flex items-center gap-1.5 font-semibold text-primary ${base} border border-primary/35 bg-primary/10 transition-all duration-150 hover:bg-primary/20 active:scale-[0.97]`}
+            >
+              <SuccessCheck />
+              Download MP3
+            </a>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1.5 font-semibold text-primary ${base} border border-primary/35 bg-primary/10`}
+            >
+              <SuccessCheck />
+              {demo ? "Ready (demo)" : "Download MP3"}
+            </span>
+          )}
+          {demo && (
             <span className="text-[11px] text-muted-foreground">
               Demo mode — no audio file was produced.
             </span>
           )}
         </div>
       ) : failed ? (
-        <button
-          type="button"
-          onClick={() => conversion.start(track, bitrate)}
-          className={`inline-flex items-center gap-1.5 border border-border font-medium text-foreground transition-colors duration-150 hover:bg-secondary ${base}`}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Try again
-        </button>
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={() => conversion.start(track, bitrate)}
+            className={`inline-flex items-center gap-1.5 border border-border font-medium text-foreground transition-colors duration-150 hover:bg-secondary ${base}`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Try again
+          </button>
+          <span className="text-[11px] text-muted-foreground">{failureText(conversion.error)}</span>
+        </div>
       ) : (
         <button
           type="button"
