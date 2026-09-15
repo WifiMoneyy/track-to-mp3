@@ -40,6 +40,7 @@ export type MediaErrorCode =
   | "unsupported_source"
   | "unavailable"
   | "private_playlist"
+  | "playlist_tracks_restricted"
   | "restricted"
   | "spotify_not_configured"
   | "not_downloadable"
