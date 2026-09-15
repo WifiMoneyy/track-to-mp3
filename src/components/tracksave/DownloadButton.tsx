@@ -25,7 +25,9 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
 
   if (!track.downloadEligible) {
     return (
-      <span className="text-[12px] text-muted-foreground">Not available for conversion</span>
+      <span className="text-[12px] text-muted-foreground" title={track.ineligibleReason}>
+        Not available for conversion
+      </span>
     );
   }
 
