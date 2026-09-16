@@ -91,3 +91,38 @@ export const prepareDownload = createServerFn({ method: "POST" })
       return { ok: false, code: "conversion_failed" };
     }
   });
+
+const pollSchema = z.object({
+  runId: z.string().min(1).max(40),
+  datasetId: z.string().min(1).max(40),
+  filename: z.string().min(1).max(300),
+  expected: z.number().int().positive().max(36_000).nullable().optional(),
+});
+
+export const pollDownload = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => pollSchema.parse(data))
+  .handler(async ({ data }): Promise<PollResponse> => {
+    try {
+      const { checkYouTubeDownload, DURATION_TOLERANCE_S } = await import("./youtube.server");
+      const state = await checkYouTubeDownload({ runId: data.runId, datasetId: data.datasetId });
+      if (state.status === "running") return { ok: true, status: "running" };
+      const { audio } = state;
+      if (
+        data.expected &&
+        audio.durationSeconds !== null &&
+        Math.abs(audio.durationSeconds - data.expected) > DURATION_TOLERANCE_S
+      ) {
+        return { ok: false, code: "no_match" };
+      }
+      return {
+        ok: true,
+        status: "ready",
+        downloadUrl: proxy(audio.url, data.filename),
+        filename: data.filename,
+      };
+    } catch (error) {
+      if (error instanceof MediaError) return { ok: false, code: error.code };
+      console.error("pollDownload failed", error);
+      return { ok: false, code: "conversion_failed" };
+    }
+  });
