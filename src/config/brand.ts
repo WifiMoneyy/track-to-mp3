@@ -3,7 +3,7 @@
  */
 export const BRAND = {
   name: "TrakGirl",
-  tagline: "Your music. Your MP3.",
+  tagline: "Your music. Offline.",
   description: "Convert supported audio and media links into high-quality MP3 files.",
   contactEmail: "hello@tracksave.app",
 } as const;
