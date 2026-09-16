@@ -83,13 +83,6 @@ function Home() {
 
         <p className="mx-auto mt-6 max-w-2xl text-center text-[12px] leading-relaxed text-muted-foreground">
           Only download or convert media you own or have permission to use.
-          {IS_DEMO_CONVERSION && (
-            <>
-              {" "}
-              Direct audio links still run in demo mode — the flow is complete, but no audio file is
-              produced for them yet.
-            </>
-          )}
         </p>
       </section>
 
