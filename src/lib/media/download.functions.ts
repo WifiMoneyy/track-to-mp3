@@ -46,10 +46,10 @@ function proxy(src: string, filename: string): string {
 }
 
 interface DownloadMetadata {
-  source?: "spotify" | "youtube" | "direct";
-  album?: string | null;
-  year?: number | null;
-  artwork?: string | null;
+  source?: "spotify" | "youtube" | "direct" | undefined;
+  album?: string | null | undefined;
+  year?: number | null | undefined;
+  artwork?: string | null | undefined;
 }
 
 function downloadUrl(

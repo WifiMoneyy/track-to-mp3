@@ -115,7 +115,10 @@ export const Route = createFileRoute("/api/public/audio")({
           "cache-control": "no-store",
         });
         const length = upstream.headers.get("content-length");
-        if (length) headers.set("content-length", String(Number(length) + addedBytes));
+        const lengthValue = Number(length);
+        if (Number.isFinite(lengthValue)) {
+          headers.set("content-length", String(lengthValue + addedBytes));
+        }
 
         return new Response(body, { status: 200, headers });
       },
