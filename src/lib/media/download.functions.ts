@@ -51,7 +51,7 @@ export const prepareDownload = createServerFn({ method: "POST" })
       );
 
       // A YouTube link already names the exact video, so no search is needed.
-      if (link.source === "youtube" && link.type === "track") {
+      if (link.source === "youtube" && (link.type === "video" || link.type === "track")) {
         const audio = await downloadYouTubeAudio(link.id);
         return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
       }
