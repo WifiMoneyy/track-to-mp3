@@ -64,7 +64,9 @@
 :root {
   --radius: 0.7rem;
   --font-sans:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    "Rubik", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono:
+    "Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --background: #0b0b0c;
   --foreground: #f5f5f5;
@@ -115,6 +117,14 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   ::selection {
