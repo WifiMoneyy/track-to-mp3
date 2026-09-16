@@ -135,19 +135,84 @@ export async function findYouTubeMatch(
   return candidates[0]!;
 }
 
-/** Converts a YouTube video to an MP3 file hosted on Apify storage. */
-export async function downloadYouTubeAudio(videoId: string): Promise<YouTubeAudio> {
-  const items = await runActor<DownloadItem>(
-    DOWNLOAD_ACTOR,
-    {
-      videos: [{ url: `https://www.youtube.com/watch?v=${videoId}` }],
-      preferredFormat: "mp3",
-      storeInKVStore: true,
-      filenameTemplateParts: ["title"],
-    },
-    540_000,
-  );
-  const url = items?.[0]?.downloadedFileUrl;
-  if (!url) throw new MediaError("audio_not_found");
-  return { url, durationSeconds: items[0]?.durationSeconds ?? null };
+async function gateway(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const { lovable, apify } = keys();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(`${GATEWAY_URL}${path}`, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${lovable}`,
+        "X-Connection-Api-Key": apify,
+        "Content-Type": "application/json",
+        ...(init.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch {
+    throw new MediaError("network");
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+export interface YouTubeJob {
+  runId: string;
+  datasetId: string;
+}
+
+/**
+ * Starts the conversion as a background Apify run. Long videos take many
+ * minutes, far beyond a single request, so the client polls for the result.
+ */
+export async function startYouTubeDownload(videoId: string): Promise<YouTubeJob> {
+  const res = await gateway(
+    `/acts/${DOWNLOAD_ACTOR}/runs`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        videos: [{ url: `https://www.youtube.com/watch?v=${videoId}` }],
+        preferredFormat: "mp3",
+        storeInKVStore: true,
+        filenameTemplateParts: ["title"],
+      }),
+    },
+    60_000,
+  );
+  if (!res.ok) {
+    console.error(`Apify run start failed [${res.status}]: ${await res.text()}`);
+    if (res.status === 429) throw new MediaError("rate_limited");
+    throw new MediaError("conversion_failed");
+  }
+  const body = (await res.json()) as { data?: { id?: string; defaultDatasetId?: string } };
+  const runId = body.data?.id;
+  const datasetId = body.data?.defaultDatasetId;
+  if (!runId || !datasetId) throw new MediaError("conversion_failed");
+  return { runId, datasetId };
+}
+
+export type YouTubeJobState =
+  | { status: "running" }
+  | { status: "ready"; audio: YouTubeAudio };
+
+/** Checks a running conversion; throws a MediaError when it has failed. */
+export async function checkYouTubeDownload(job: YouTubeJob): Promise<YouTubeJobState> {
+  const res = await gateway(`/actor-runs/${job.runId}?fields=status`, { method: "GET" }, 30_000);
+  if (!res.ok) {
+    if (res.status === 429) throw new MediaError("rate_limited");
+    throw new MediaError("conversion_failed");
+  }
+  const body = (await res.json()) as { data?: { status?: string } };
+  const status = body.data?.status ?? "";
+  if (status === "READY" || status === "RUNNING") return { status: "running" };
+  if (status !== "SUCCEEDED") throw new MediaError("conversion_failed");
+
+  const items = await gateway(`/datasets/${job.datasetId}/items`, { method: "GET" }, 30_000);
+  if (!items.ok) throw new MediaError("conversion_failed");
+  const rows = (await items.json()) as DownloadItem[];
+  const url = rows?.[0]?.downloadedFileUrl;
+  if (!url) throw new MediaError("audio_not_found");
+  return { status: "ready", audio: { url, durationSeconds: rows[0]?.durationSeconds ?? null } };
+}
+

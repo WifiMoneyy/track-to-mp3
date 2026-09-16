@@ -7,7 +7,14 @@ import { MediaError, type MediaErrorCode } from "./types";
 
 export type DownloadResponse =
   | { ok: true; downloadUrl: string; filename: string }
+  | { ok: true; pending: true; runId: string; datasetId: string; filename: string; expected?: number }
   | { ok: false; code: MediaErrorCode };
+
+export type PollResponse =
+  | { ok: true; status: "running" }
+  | { ok: true; status: "ready"; downloadUrl: string; filename: string }
+  | { ok: false; code: MediaErrorCode };
+
 
 const inputSchema = z.object({
   url: z.string().min(1).max(2048),
@@ -46,14 +53,12 @@ export const prepareDownload = createServerFn({ method: "POST" })
     const filename = sanitizeFilename(data.artist, data.title);
 
     try {
-      const { findYouTubeMatch, downloadYouTubeAudio, DURATION_TOLERANCE_S } = await import(
-        "./youtube.server"
-      );
+      const { findYouTubeMatch, startYouTubeDownload } = await import("./youtube.server");
 
       // A YouTube link already names the exact video, so no search is needed.
       if (link.source === "youtube" && (link.type === "video" || link.type === "track")) {
-        const audio = await downloadYouTubeAudio(link.id);
-        return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+        const job = await startYouTubeDownload(link.id);
+        return { ok: true, pending: true, ...job, filename };
       }
 
       if (link.source !== "spotify" || link.type !== "track") {
@@ -65,14 +70,8 @@ export const prepareDownload = createServerFn({ method: "POST" })
       if (data.duration) {
         try {
           const match = await findYouTubeMatch(data.title, data.artist, data.duration);
-          const audio = await downloadYouTubeAudio(match.videoId);
-          if (
-            audio.durationSeconds !== null &&
-            Math.abs(audio.durationSeconds - data.duration) > DURATION_TOLERANCE_S
-          ) {
-            return { ok: false, code: "no_match" };
-          }
-          return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+          const job = await startYouTubeDownload(match.videoId);
+          return { ok: true, pending: true, ...job, filename, expected: data.duration };
         } catch (error) {
           // A genuine mismatch is final; a failing service falls back below.
           if (error instanceof MediaError && error.code === "no_match") {
@@ -85,9 +84,45 @@ export const prepareDownload = createServerFn({ method: "POST" })
       const { resolveSpotifyAudio } = await import("./apify.server");
       const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
       return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+
     } catch (error) {
       if (error instanceof MediaError) return { ok: false, code: error.code };
       console.error("prepareDownload failed", error);
+      return { ok: false, code: "conversion_failed" };
+    }
+  });
+
+const pollSchema = z.object({
+  runId: z.string().min(1).max(40),
+  datasetId: z.string().min(1).max(40),
+  filename: z.string().min(1).max(300),
+  expected: z.number().int().positive().max(36_000).nullable().optional(),
+});
+
+export const pollDownload = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => pollSchema.parse(data))
+  .handler(async ({ data }): Promise<PollResponse> => {
+    try {
+      const { checkYouTubeDownload, DURATION_TOLERANCE_S } = await import("./youtube.server");
+      const state = await checkYouTubeDownload({ runId: data.runId, datasetId: data.datasetId });
+      if (state.status === "running") return { ok: true, status: "running" };
+      const { audio } = state;
+      if (
+        data.expected &&
+        audio.durationSeconds !== null &&
+        Math.abs(audio.durationSeconds - data.expected) > DURATION_TOLERANCE_S
+      ) {
+        return { ok: false, code: "no_match" };
+      }
+      return {
+        ok: true,
+        status: "ready",
+        downloadUrl: proxy(audio.url, data.filename),
+        filename: data.filename,
+      };
+    } catch (error) {
+      if (error instanceof MediaError) return { ok: false, code: error.code };
+      console.error("pollDownload failed", error);
       return { ok: false, code: "conversion_failed" };
     }
   });

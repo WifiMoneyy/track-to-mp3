@@ -67,12 +67,14 @@ const demoAdapter: ConversionAdapter = {
 };
 
 /** Spotify and YouTube tracks resolve to a real audio file through Apify. */
+const POLL_MS = 4000;
+const MAX_WAIT_MS = 15 * 60 * 1000;
+
 const liveAdapter: ConversionAdapter = {
   mode: "live",
-  async convert(track, _bitrate, onUpdate) {
-    const { prepareDownload } = await import("../media/download.functions");
+  async convert(track, _bitrate, onUpdate, signal) {
+    const { prepareDownload, pollDownload } = await import("../media/download.functions");
     onUpdate({ stage: "preparing", progress: 0.12 });
-    onUpdate({ stage: "converting", progress: 0.55 });
     const response = await prepareDownload({
       data: {
         url: track.sourceUrl,
@@ -82,11 +84,39 @@ const liveAdapter: ConversionAdapter = {
       },
     });
     if (!response.ok) throw new Error(response.code);
-    onUpdate({ stage: "metadata", progress: 0.9 });
-    onUpdate({ stage: "ready", progress: 1 });
-    return { mode: "live", filename: response.filename, downloadUrl: response.downloadUrl };
+
+    if (!("pending" in response)) {
+      onUpdate({ stage: "metadata", progress: 0.9 });
+      onUpdate({ stage: "ready", progress: 1 });
+      return { mode: "live", filename: response.filename, downloadUrl: response.downloadUrl };
+    }
+
+    // Long videos convert in the background, so we wait for the job to finish
+    // instead of dropping the request.
+    const started = Date.now();
+    for (;;) {
+      const elapsed = Date.now() - started;
+      if (elapsed > MAX_WAIT_MS) throw new Error("conversion_failed");
+      onUpdate({ stage: "converting", progress: 0.2 + Math.min(0.65, elapsed / MAX_WAIT_MS) });
+      await wait(POLL_MS, signal);
+      const status = await pollDownload({
+        data: {
+          runId: response.runId,
+          datasetId: response.datasetId,
+          filename: response.filename,
+          expected: response.expected ?? null,
+        },
+      });
+      if (!status.ok) throw new Error(status.code);
+      if (status.status === "ready") {
+        onUpdate({ stage: "metadata", progress: 0.9 });
+        onUpdate({ stage: "ready", progress: 1 });
+        return { mode: "live", filename: status.filename, downloadUrl: status.downloadUrl };
+      }
+    }
   },
 };
+
 
 export function adapterFor(track: NormalizedTrack): ConversionAdapter {
   return track.source === "spotify" || track.source === "youtube" ? liveAdapter : demoAdapter;
