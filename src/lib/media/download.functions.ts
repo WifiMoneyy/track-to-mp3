@@ -21,6 +21,10 @@ const inputSchema = z.object({
   title: z.string().min(1).max(300),
   artist: z.string().min(1).max(300),
   duration: z.number().int().positive().max(36_000).nullable().optional(),
+  source: z.enum(["spotify", "youtube", "direct"]).optional(),
+  album: z.string().max(300).nullable().optional(),
+  year: z.number().int().min(1000).max(9999).nullable().optional(),
+  artwork: z.string().url().max(2048).nullable().optional(),
 });
 
 // Conversion is far more expensive than analysis, so it gets a tighter limit.
@@ -39,6 +43,28 @@ function rateLimited(key: string): boolean {
 
 function proxy(src: string, filename: string): string {
   return `/api/public/audio?src=${encodeURIComponent(src)}&name=${encodeURIComponent(filename)}`;
+}
+
+interface DownloadMetadata {
+  source?: "spotify" | "youtube" | "direct";
+  album?: string | null;
+  year?: number | null;
+  artwork?: string | null;
+}
+
+function downloadUrl(
+  src: string,
+  filename: string,
+  title: string,
+  artist: string,
+  metadata: DownloadMetadata,
+): string {
+  if (metadata.source !== "spotify") return proxy(src, filename);
+  const params = new URLSearchParams({ src, name: filename, title, artist });
+  if (metadata.album) params.set("album", metadata.album);
+  if (metadata.year) params.set("year", String(metadata.year));
+  if (metadata.artwork) params.set("artwork", metadata.artwork);
+  return `/api/public/audio?${params.toString()}`;
 }
 
 export const prepareDownload = createServerFn({ method: "POST" })
@@ -83,7 +109,11 @@ export const prepareDownload = createServerFn({ method: "POST" })
 
       const { resolveSpotifyAudio } = await import("./apify.server");
       const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
-      return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+      return {
+        ok: true,
+        downloadUrl: downloadUrl(audio.url, filename, data.title, data.artist, data),
+        filename,
+      };
 
     } catch (error) {
       if (error instanceof MediaError) return { ok: false, code: error.code };
@@ -97,6 +127,12 @@ const pollSchema = z.object({
   datasetId: z.string().min(1).max(40),
   filename: z.string().min(1).max(300),
   expected: z.number().int().positive().max(36_000).nullable().optional(),
+  title: z.string().min(1).max(300),
+  artist: z.string().min(1).max(300),
+  source: z.enum(["spotify", "youtube", "direct"]).optional(),
+  album: z.string().max(300).nullable().optional(),
+  year: z.number().int().min(1000).max(9999).nullable().optional(),
+  artwork: z.string().url().max(2048).nullable().optional(),
 });
 
 export const pollDownload = createServerFn({ method: "POST" })
@@ -117,7 +153,7 @@ export const pollDownload = createServerFn({ method: "POST" })
       return {
         ok: true,
         status: "ready",
-        downloadUrl: proxy(audio.url, data.filename),
+        downloadUrl: downloadUrl(audio.url, data.filename, data.title, data.artist, data),
         filename: data.filename,
       };
     } catch (error) {

@@ -81,6 +81,10 @@ const liveAdapter: ConversionAdapter = {
         title: track.title,
         artist: track.artist,
         duration: track.duration,
+         source: track.source,
+         album: track.album,
+         year: track.year,
+         artwork: track.artwork,
       },
     });
     if (!response.ok) throw new Error(response.code);
@@ -105,6 +109,12 @@ const liveAdapter: ConversionAdapter = {
           datasetId: response.datasetId,
           filename: response.filename,
           expected: response.expected ?? null,
+           title: track.title,
+           artist: track.artist,
+           source: track.source,
+           album: track.album,
+           year: track.year,
+           artwork: track.artwork,
         },
       });
       if (!status.ok) throw new Error(status.code);
