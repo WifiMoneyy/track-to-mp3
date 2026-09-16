@@ -53,14 +53,12 @@ export const prepareDownload = createServerFn({ method: "POST" })
     const filename = sanitizeFilename(data.artist, data.title);
 
     try {
-      const { findYouTubeMatch, downloadYouTubeAudio, DURATION_TOLERANCE_S } = await import(
-        "./youtube.server"
-      );
+      const { findYouTubeMatch, startYouTubeDownload } = await import("./youtube.server");
 
       // A YouTube link already names the exact video, so no search is needed.
       if (link.source === "youtube" && (link.type === "video" || link.type === "track")) {
-        const audio = await downloadYouTubeAudio(link.id);
-        return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+        const job = await startYouTubeDownload(link.id);
+        return { ok: true, pending: true, ...job, filename };
       }
 
       if (link.source !== "spotify" || link.type !== "track") {
@@ -72,14 +70,8 @@ export const prepareDownload = createServerFn({ method: "POST" })
       if (data.duration) {
         try {
           const match = await findYouTubeMatch(data.title, data.artist, data.duration);
-          const audio = await downloadYouTubeAudio(match.videoId);
-          if (
-            audio.durationSeconds !== null &&
-            Math.abs(audio.durationSeconds - data.duration) > DURATION_TOLERANCE_S
-          ) {
-            return { ok: false, code: "no_match" };
-          }
-          return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+          const job = await startYouTubeDownload(match.videoId);
+          return { ok: true, pending: true, ...job, filename, expected: data.duration };
         } catch (error) {
           // A genuine mismatch is final; a failing service falls back below.
           if (error instanceof MediaError && error.code === "no_match") {
@@ -92,6 +84,7 @@ export const prepareDownload = createServerFn({ method: "POST" })
       const { resolveSpotifyAudio } = await import("./apify.server");
       const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
       return { ok: true, downloadUrl: proxy(audio.url, filename), filename };
+
     } catch (error) {
       if (error instanceof MediaError) return { ok: false, code: error.code };
       console.error("prepareDownload failed", error);
