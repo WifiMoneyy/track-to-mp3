@@ -71,9 +71,6 @@ function Home() {
 
         <div className="mx-auto mt-8 max-w-2xl">
           <URLInput onSubmit={handleSubmit} loading={loading} />
-          <p className="mt-3 text-center text-[12.5px] text-muted-foreground">
-            Spotify • YouTube
-          </p>
         </div>
 
         {(result || error) && (
