@@ -13,9 +13,7 @@ const STEPS = [
 export function HowItWorks() {
   return (
     <section id="how-it-works" className="scroll-mt-20 border-t border-border pt-10">
-      <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        How it works
-      </h2>
+      <h2 className="y2k-tag">// how_it_works</h2>
       <ol className="mt-6 grid gap-8 sm:grid-cols-3">
         {STEPS.map((step) => (
           <li key={step.n}>
@@ -41,9 +39,7 @@ const FEATURES = [
 export function Features() {
   return (
     <section className="mt-16 border-t border-border pt-10">
-      <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        What you get
-      </h2>
+      <h2 className="y2k-tag">// what_you_get</h2>
       <div className="mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-[10px] border border-border bg-[rgba(255,255,255,0.08)] sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f) => (
           <div key={f.title} className="bg-background p-5">
@@ -90,9 +86,7 @@ export const FAQ_ITEMS = [
 export function FAQ({ items = FAQ_ITEMS }: { items?: typeof FAQ_ITEMS }) {
   return (
     <section id="faq" className="mt-16 scroll-mt-20 border-t border-border pt-10">
-      <h2 className="text-[13px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        Questions
-      </h2>
+      <h2 className="y2k-tag">// questions</h2>
       <dl className="mt-6 divide-y divide-[rgba(255,255,255,0.08)] border-y border-border">
         {items.map((item) => (
           <div key={item.q} className="py-5">

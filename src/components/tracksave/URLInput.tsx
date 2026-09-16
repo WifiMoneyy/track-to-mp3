@@ -5,7 +5,7 @@ import { detectSource } from "@/lib/media/parse";
 import { SourceIcon } from "./SourceIcon";
 import { Equalizer } from "./Equalizer";
 
-const LOADING_MESSAGES = ["Finding your track…", "Loading track details…", "Almost there…"];
+const LOADING_MESSAGES = ["scanning link…", "resolving track data…", "finalizing…"];
 
 interface Props {
   onSubmit: (url: string) => void;
@@ -49,7 +49,10 @@ export function URLInput({ onSubmit, loading }: Props) {
     return (
       <div className="flex h-[52px] items-center gap-3 rounded-[11px] border border-border bg-card px-4 animate-fade">
         <Equalizer />
-        <span className="text-[15px] text-muted-foreground">{LOADING_MESSAGES[messageIndex]}</span>
+        <span className="font-mono text-[13px] tracking-[0.06em] text-muted-foreground">
+          {LOADING_MESSAGES[messageIndex]}
+          <span className="ml-0.5 inline-block h-[11px] w-[7px] translate-y-[1px] bg-primary animate-blink" aria-hidden="true" />
+        </span>
       </div>
     );
   }

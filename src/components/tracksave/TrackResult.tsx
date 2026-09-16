@@ -13,7 +13,7 @@ export function TrackResult({ track }: { track: NormalizedTrack }) {
   const meta = [track.album, track.year ? String(track.year) : null].filter(Boolean).join(" • ");
 
   return (
-    <article className="animate-rise rounded-[12px] border border-border bg-card p-4 sm:p-5">
+    <article className="animate-rise corner-ticks rounded-[12px] border border-border bg-card p-4 sm:p-5">
       <div className="flex gap-4">
         <Artwork src={track.artwork} alt="" className="h-[68px] w-[68px] sm:h-[88px] sm:w-[88px]" />
         <div className="min-w-0 flex-1">
