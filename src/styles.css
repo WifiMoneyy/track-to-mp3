@@ -100,6 +100,8 @@
   --sidebar-accent-foreground: #f5f5f5;
   --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: rgba(30, 215, 96, 0.45);
+  --hero-glow: rgba(30, 215, 96, 0.055);
+  --hero-scanline: rgba(245, 245, 245, 0.012);
 }
 
 @layer base {
@@ -130,6 +132,41 @@
   ::selection {
     background: rgba(30, 215, 96, 0.28);
   }
+}
+
+.hero-atmosphere::before,
+.hero-atmosphere::after {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  content: "";
+  pointer-events: none;
+}
+
+.hero-atmosphere::before {
+  background:
+    linear-gradient(to bottom, transparent 72%, var(--background) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 5px,
+      var(--hero-scanline) 6px
+    ),
+    radial-gradient(
+      ellipse 54% 62% at 50% 38%,
+      var(--hero-glow) 0%,
+      transparent 70%
+    );
+}
+
+.hero-atmosphere::after {
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+  mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%);
 }
 
 @keyframes ts-rise {

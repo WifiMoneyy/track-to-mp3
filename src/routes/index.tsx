@@ -59,8 +59,8 @@ function Home() {
 
   return (
     <PageShell>
-      <section className="pt-16 pb-12 sm:pt-24">
-        <div className="mx-auto max-w-2xl text-center">
+      <section className="hero-atmosphere relative isolate overflow-visible pt-20 pb-16 sm:pt-28 sm:pb-20">
+        <div className="relative z-10 mx-auto max-w-2xl text-center">
           <h1 className="text-[38px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
             {BRAND.tagline}
           </h1>
@@ -69,19 +69,19 @@ function Home() {
           </p>
         </div>
 
-        <div className="mx-auto mt-8 max-w-2xl">
+        <div className="relative z-10 mx-auto mt-8 max-w-2xl">
           <URLInput onSubmit={handleSubmit} loading={loading} />
         </div>
 
         {(result || error) && (
-          <div className="mx-auto mt-8 max-w-2xl">
+          <div className="relative z-10 mx-auto mt-8 max-w-2xl">
             {error && <ErrorState code={error.code} {...(error.detail ? { detail: error.detail } : {})} onRetry={reset} />}
             {result?.kind === "track" && <TrackResult track={result.track} />}
             {result?.kind === "playlist" && <PlaylistResult playlist={result.playlist} />}
           </div>
         )}
 
-        <p className="mx-auto mt-6 max-w-2xl text-center text-[12px] leading-relaxed text-muted-foreground">
+        <p className="relative z-10 mx-auto mt-6 max-w-2xl text-center text-[12px] leading-relaxed text-muted-foreground">
           Only download or convert media you own or have permission to use.
         </p>
       </section>
