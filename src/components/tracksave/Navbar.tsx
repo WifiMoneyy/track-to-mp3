@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import logoAsset from "@/assets/trakgirl-logo.png.asset.json";
+import logoAsset from "@/assets/trakangel-logo.png.asset.json";
 import { BRAND } from "@/config/brand";
 
 export function Wordmark() {
