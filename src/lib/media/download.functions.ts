@@ -7,7 +7,14 @@ import { MediaError, type MediaErrorCode } from "./types";
 
 export type DownloadResponse =
   | { ok: true; downloadUrl: string; filename: string }
+  | { ok: true; pending: true; runId: string; datasetId: string; filename: string; expected?: number }
   | { ok: false; code: MediaErrorCode };
+
+export type PollResponse =
+  | { ok: true; status: "running" }
+  | { ok: true; status: "ready"; downloadUrl: string; filename: string }
+  | { ok: false; code: MediaErrorCode };
+
 
 const inputSchema = z.object({
   url: z.string().min(1).max(2048),
