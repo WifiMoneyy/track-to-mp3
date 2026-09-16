@@ -5,7 +5,7 @@ import { detectSource } from "@/lib/media/parse";
 import { SourceIcon } from "./SourceIcon";
 import { Equalizer } from "./Equalizer";
 
-const LOADING_MESSAGES = ["Finding your track…", "Loading track details…", "Almost there…"];
+const LOADING_MESSAGES = ["scanning link…", "resolving track data…", "finalizing…"];
 
 interface Props {
   onSubmit: (url: string) => void;
