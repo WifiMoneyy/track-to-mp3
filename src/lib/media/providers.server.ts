@@ -1,4 +1,4 @@
-import { isApifyConfigured } from "./apify.server";
+import { isApifyConfigured } from "./apify-client.server";
 import { MediaError, type AnalyzeResult, type NormalizedTrack } from "./types";
 import type { ParsedLink } from "./parse";
 
@@ -9,7 +9,7 @@ async function safeFetch(url: string, init?: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...init, signal: controller.signal, redirect: "follow" });
+    return await fetch(url, { ...init, signal: controller.signal, redirect: "error" });
   } catch {
     throw new MediaError("network");
   } finally {
@@ -63,7 +63,7 @@ async function youtubeProvider(link: ParsedLink): Promise<AnalyzeResult> {
     duration: null,
     source: "youtube",
     sourceUrl: link.url,
-    downloadEligible: true,
+    downloadEligible: isApifyConfigured(),
   };
   return { kind: "track", track };
 }
@@ -115,7 +115,10 @@ async function getSpotifyToken(): Promise<string> {
   if (!res.ok) throw new MediaError("network");
   const data = await readJson<{ access_token?: string; expires_in?: number }>(res);
   if (!data.access_token) throw new MediaError("network");
-  spotifyToken = { value: data.access_token, expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000 };
+  spotifyToken = {
+    value: data.access_token,
+    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
+  };
   return data.access_token;
 }
 
@@ -148,7 +151,11 @@ function toSpotifyTrack(t: STrack): NormalizedTrack | null {
   return {
     id: `spotify:${t.id}`,
     title: t.name,
-    artist: t.artists?.map((a) => a.name).filter(Boolean).join(", ") || "Unknown artist",
+    artist:
+      t.artists
+        ?.map((a) => a.name)
+        .filter(Boolean)
+        .join(", ") || "Unknown artist",
     album: t.album?.name ?? null,
     year: yearOf(t.album?.release_date),
     artwork: pickImage(t.album?.images),
@@ -188,7 +195,10 @@ async function spotifyPlaylist(link: ParsedLink): Promise<AnalyzeResult> {
     );
   } catch (error) {
     // Private or deleted playlists surface as 404/403 from the API
-    if (error instanceof MediaError && (error.code === "unavailable" || error.code === "restricted")) {
+    if (
+      error instanceof MediaError &&
+      (error.code === "unavailable" || error.code === "restricted")
+    ) {
       throw new MediaError("private_playlist");
     }
     throw error;
@@ -199,7 +209,8 @@ async function spotifyPlaylist(link: ParsedLink): Promise<AnalyzeResult> {
     "next,items(track(id,name,artists(name),album(name,release_date,images),duration_ms,external_urls.spotify))",
   );
   const tracks: NormalizedTrack[] = [];
-  let path: string | null = `/playlists/${encodeURIComponent(link.id)}/tracks?limit=100&fields=${fields}`;
+  let path: string | null =
+    `/playlists/${encodeURIComponent(link.id)}/tracks?limit=100&fields=${fields}`;
   while (path && tracks.length < PLAYLIST_TRACK_CAP) {
     let page: SPlaylistItems;
     try {
@@ -207,7 +218,10 @@ async function spotifyPlaylist(link: ParsedLink): Promise<AnalyzeResult> {
     } catch (error) {
       // Spotify serves playlist details but withholds items for editorial,
       // algorithmic and profile-hidden playlists.
-      if (error instanceof MediaError && (error.code === "restricted" || error.code === "unavailable")) {
+      if (
+        error instanceof MediaError &&
+        (error.code === "restricted" || error.code === "unavailable")
+      ) {
         throw new MediaError("playlist_tracks_restricted");
       }
       throw error;
@@ -247,7 +261,11 @@ async function spotifyAlbum(link: ParsedLink): Promise<AnalyzeResult> {
   for (const t of data.tracks?.items ?? []) {
     const mapped = toSpotifyTrack({
       ...t,
-      album: { name: data.name, ...(data.release_date ? { release_date: data.release_date } : {}), ...(data.images ? { images: data.images } : {}) },
+      album: {
+        name: data.name,
+        ...(data.release_date ? { release_date: data.release_date } : {}),
+        ...(data.images ? { images: data.images } : {}),
+      },
     });
     if (mapped) tracks.push(mapped);
   }
@@ -256,7 +274,11 @@ async function spotifyAlbum(link: ParsedLink): Promise<AnalyzeResult> {
     playlist: {
       id: `spotify:album:${link.id}`,
       title: data.name,
-      creator: data.artists?.map((a) => a.name).filter(Boolean).join(", ") || "Unknown artist",
+      creator:
+        data.artists
+          ?.map((a) => a.name)
+          .filter(Boolean)
+          .join(", ") || "Unknown artist",
       artwork: pickImage(data.images),
       source: "spotify",
       sourceUrl: data.external_urls?.spotify ?? link.url,

@@ -19,6 +19,7 @@ dist-ssr
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
+.dev.vars.*
 
 # Editor directories and files
 .vscode/*
@@ -30,3 +31,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Runtime configuration and credentials
+.env
+.env.*
+!.env.example

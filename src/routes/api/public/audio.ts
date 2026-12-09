@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { isAllowedAudioHost } from "@/lib/media/audio-hosts";
+import { fetchAudio, getAudioDownload } from "@/lib/media/audio-downloads.server";
 import { buildId3Tag } from "@/lib/media/id3.server";
 
 const MAX_ARTWORK_BYTES = 2 * 1024 * 1024;
@@ -19,7 +19,7 @@ async function fetchSpotifyArtwork(src: string | null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ARTWORK_TIMEOUT_MS);
   try {
-    const response = await fetch(url.href, { signal: controller.signal, redirect: "follow" });
+    const response = await fetch(url.href, { signal: controller.signal, redirect: "error" });
     const mimeType = response.headers.get("content-type")?.split(";")[0]?.trim();
     const declaredSize = Number(response.headers.get("content-length") ?? 0);
     if (
@@ -27,7 +27,8 @@ async function fetchSpotifyArtwork(src: string | null) {
       !mimeType ||
       !["image/jpeg", "image/png"].includes(mimeType) ||
       declaredSize > MAX_ARTWORK_BYTES
-    ) return undefined;
+    )
+      return undefined;
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > MAX_ARTWORK_BYTES) return undefined;
     return { bytes, mimeType };
@@ -39,69 +40,53 @@ async function fetchSpotifyArtwork(src: string | null) {
 }
 
 function prepend(prefix: Uint8Array, body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-  const reader = body.getReader();
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      controller.enqueue(prefix);
-      try {
-        for (;;) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          controller.enqueue(chunk.value);
-        }
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      }
-    },
-    cancel(reason) {
-      return reader.cancel(reason);
-    },
-  });
+  return body.pipeThrough(
+    new TransformStream({
+      start(controller) {
+        controller.enqueue(prefix);
+      },
+    }),
+  );
 }
 
-/**
- * Streams a resolved audio file back to the browser with a clean filename.
- * Only the audio hosts the resolver is known to use are allowed, so this can
- * never be turned into an open proxy.
- */
 export const Route = createFileRoute("/api/public/audio")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const params = new URL(request.url).searchParams;
-        const src = params.get("src");
-        const name = (params.get("name") ?? "audio.mp3").replace(/[^\w\-. ()&,']/g, "").slice(0, 200);
-        const title = params.get("title")?.slice(0, 300).trim();
-        const artist = params.get("artist")?.slice(0, 300).trim();
-        if (!src) return new Response("Missing source", { status: 400 });
+        const id = new URL(request.url).searchParams.get("id");
+        const download = id && getAudioDownload(id);
+        if (!download) return new Response("Download unavailable", { status: 404 });
 
-        let target: URL;
+        const { src, filename, title, artist, artwork, album, year } = download;
+        const name = filename.replace(/[^\w\-. ()&,']/g, "").slice(0, 200);
+        let upstream: Response;
         try {
-          target = new URL(src);
+          upstream = await fetchAudio(src, {
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(120_000)]),
+          });
         } catch {
-          return new Response("Invalid source", { status: 400 });
+          return new Response("Audio unavailable", { status: 502 });
         }
-        if (target.protocol !== "https:" || !isAllowedAudioHost(target.hostname)) {
-          return new Response("Source not allowed", { status: 403 });
-        }
-
-        const upstream = await fetch(target.href, { redirect: "follow" });
-        if (!upstream.ok || !upstream.body) {
+        const type = upstream.headers.get("content-type")?.split(";")[0]?.trim();
+        if (
+          !upstream.ok ||
+          !upstream.body ||
+          (type && !type.startsWith("audio/") && type !== "application/octet-stream")
+        ) {
+          await upstream.body?.cancel().catch(() => {});
           return new Response("Audio unavailable", { status: 502 });
         }
 
         let body: ReadableStream<Uint8Array> = upstream.body;
         let addedBytes = 0;
         if (title && artist) {
-          const yearValue = Number.parseInt(params.get("year") ?? "", 10);
-          const cover = await fetchSpotifyArtwork(params.get("artwork"));
+          const cover = await fetchSpotifyArtwork(artwork ?? null);
           const tag = buildId3Tag(
             {
               title,
               artist,
-              album: params.get("album")?.slice(0, 300) ?? null,
-              year: Number.isFinite(yearValue) ? yearValue : null,
+              album: album ?? null,
+              year: year ?? null,
             },
             cover,
           );
@@ -110,13 +95,18 @@ export const Route = createFileRoute("/api/public/audio")({
         }
 
         const headers = new Headers({
-          "content-type": upstream.headers.get("content-type") ?? "audio/mpeg",
+          "content-type": "audio/mpeg",
           "content-disposition": `attachment; filename="${name || "audio.mp3"}"`,
           "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
         });
         const length = upstream.headers.get("content-length");
         const lengthValue = Number(length);
-        if (Number.isFinite(lengthValue)) {
+        if (
+          length !== null &&
+          !upstream.headers.has("content-encoding") &&
+          Number.isFinite(lengthValue)
+        ) {
           headers.set("content-length", String(lengthValue + addedBytes));
         }
 

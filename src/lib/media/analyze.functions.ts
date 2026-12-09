@@ -6,8 +6,7 @@ import { parseLink } from "./parse";
 import { MediaError, type AnalyzeResult, type MediaErrorCode } from "./types";
 
 export type AnalyzeResponse =
-  | { ok: true; result: AnalyzeResult }
-  | { ok: false; code: MediaErrorCode; detail?: string };
+  { ok: true; result: AnalyzeResult } | { ok: false; code: MediaErrorCode; detail?: string };
 
 const inputSchema = z.object({ url: z.string().min(1).max(2048) });
 
@@ -26,7 +25,7 @@ function rateLimited(key: string): boolean {
 }
 
 export const analyzeLink = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => inputSchema.parse(data))
+  .validator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data }): Promise<AnalyzeResponse> => {
     const ip =
       getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for") ?? "anonymous";

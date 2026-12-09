@@ -7,14 +7,20 @@ import { MediaError, type MediaErrorCode } from "./types";
 
 export type DownloadResponse =
   | { ok: true; downloadUrl: string; filename: string }
-  | { ok: true; pending: true; runId: string; datasetId: string; filename: string; expected?: number }
+  | {
+      ok: true;
+      pending: true;
+      runId: string;
+      datasetId: string;
+      filename: string;
+      expected?: number;
+    }
   | { ok: false; code: MediaErrorCode };
 
 export type PollResponse =
   | { ok: true; status: "running" }
   | { ok: true; status: "ready"; downloadUrl: string; filename: string }
   | { ok: false; code: MediaErrorCode };
-
 
 const inputSchema = z.object({
   url: z.string().min(1).max(2048),
@@ -41,10 +47,6 @@ function rateLimited(key: string): boolean {
   return recent.length > MAX_PER_WINDOW;
 }
 
-function proxy(src: string, filename: string): string {
-  return `/api/public/audio?src=${encodeURIComponent(src)}&name=${encodeURIComponent(filename)}`;
-}
-
 interface DownloadMetadata {
   source?: "spotify" | "youtube" | "direct" | undefined;
   album?: string | null | undefined;
@@ -52,23 +54,25 @@ interface DownloadMetadata {
   artwork?: string | null | undefined;
 }
 
-function downloadUrl(
+async function downloadUrl(
   src: string,
   filename: string,
   title: string,
   artist: string,
   metadata: DownloadMetadata,
-): string {
-  if (metadata.source !== "spotify") return proxy(src, filename);
-  const params = new URLSearchParams({ src, name: filename, title, artist });
-  if (metadata.album) params.set("album", metadata.album);
-  if (metadata.year) params.set("year", String(metadata.year));
-  if (metadata.artwork) params.set("artwork", metadata.artwork);
-  return `/api/public/audio?${params.toString()}`;
+): Promise<string> {
+  const { registerAudioDownload } = await import("./audio-downloads.server");
+  return registerAudioDownload({
+    src,
+    filename,
+    ...(metadata.source === "spotify"
+      ? { title, artist, album: metadata.album, year: metadata.year, artwork: metadata.artwork }
+      : {}),
+  });
 }
 
 export const prepareDownload = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => inputSchema.parse(data))
+  .validator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data }): Promise<DownloadResponse> => {
     const ip =
       getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for") ?? "anonymous";
@@ -111,10 +115,9 @@ export const prepareDownload = createServerFn({ method: "POST" })
       const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
       return {
         ok: true,
-        downloadUrl: downloadUrl(audio.url, filename, data.title, data.artist, data),
+        downloadUrl: await downloadUrl(audio.url, filename, data.title, data.artist, data),
         filename,
       };
-
     } catch (error) {
       if (error instanceof MediaError) return { ok: false, code: error.code };
       console.error("prepareDownload failed", error);
@@ -123,8 +126,8 @@ export const prepareDownload = createServerFn({ method: "POST" })
   });
 
 const pollSchema = z.object({
-  runId: z.string().min(1).max(40),
-  datasetId: z.string().min(1).max(40),
+  runId: z.string().regex(/^[a-zA-Z0-9]{1,40}$/),
+  datasetId: z.string().regex(/^[a-zA-Z0-9]{1,40}$/),
   filename: z.string().min(1).max(300),
   expected: z.number().int().positive().max(36_000).nullable().optional(),
   title: z.string().min(1).max(300),
@@ -136,7 +139,7 @@ const pollSchema = z.object({
 });
 
 export const pollDownload = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => pollSchema.parse(data))
+  .validator((data: unknown) => pollSchema.parse(data))
   .handler(async ({ data }): Promise<PollResponse> => {
     try {
       const { checkYouTubeDownload, DURATION_TOLERANCE_S } = await import("./youtube.server");
@@ -153,7 +156,7 @@ export const pollDownload = createServerFn({ method: "POST" })
       return {
         ok: true,
         status: "ready",
-        downloadUrl: downloadUrl(audio.url, data.filename, data.title, data.artist, data),
+        downloadUrl: await downloadUrl(audio.url, data.filename, data.title, data.artist, data),
         filename: data.filename,
       };
     } catch (error) {

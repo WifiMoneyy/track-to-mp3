@@ -1,18 +1,12 @@
 import { Link } from "@tanstack/react-router";
 
-import logoAsset from "@/assets/trakangel-logo.png.asset.json";
+import logoUrl from "@/assets/trakangel-logo.png";
 import { BRAND } from "@/config/brand";
 
 export function Wordmark() {
   return (
     <span className="inline-flex items-center gap-2">
-      <img
-        src={logoAsset.url}
-        alt=""
-        className="h-9 w-9 object-contain"
-        width={36}
-        height={36}
-      />
+      <img src={logoUrl} alt="" className="h-9 w-9 object-contain" width={36} height={36} />
       <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
         {BRAND.name}
       </span>
@@ -28,10 +22,7 @@ export function Navbar() {
           <Wordmark />
         </Link>
         <div className="flex items-center gap-6 text-sm text-muted-foreground">
-          <a
-            href="/#how-it-works"
-            className="transition-colors duration-150 hover:text-foreground"
-          >
+          <a href="/#how-it-works" className="transition-colors duration-150 hover:text-foreground">
             How it works
           </a>
           <Link to="/faq" className="transition-colors duration-150 hover:text-foreground">
