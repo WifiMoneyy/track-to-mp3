@@ -44,7 +44,8 @@ function Home() {
     try {
       const response = await analyze({ data: { url } });
       if (response.ok) setResult(response.result);
-      else setError({ code: response.code, ...(response.detail ? { detail: response.detail } : {}) });
+      else
+        setError({ code: response.code, ...(response.detail ? { detail: response.detail } : {}) });
     } catch {
       setError({ code: "network" });
     } finally {
@@ -63,7 +64,10 @@ function Home() {
         <div className="relative z-10 mx-auto max-w-2xl text-center">
           <p className="y2k-tag mb-5">
             [ audio_extraction_terminal ]
-            <span className="ml-1 inline-block h-[10px] w-[7px] translate-y-[1px] bg-primary animate-blink" aria-hidden="true" />
+            <span
+              className="ml-1 inline-block h-[10px] w-[7px] translate-y-[1px] bg-primary animate-blink"
+              aria-hidden="true"
+            />
           </p>
           <h1 className="text-[38px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
             {BRAND.tagline}
@@ -79,9 +83,17 @@ function Home() {
 
         {(result || error) && (
           <div className="relative z-10 mx-auto mt-8 max-w-2xl">
-            {error && <ErrorState code={error.code} {...(error.detail ? { detail: error.detail } : {})} onRetry={reset} />}
-            {result?.kind === "track" && <TrackResult track={result.track} />}
-            {result?.kind === "playlist" && <PlaylistResult playlist={result.playlist} />}
+            {error && (
+              <ErrorState
+                code={error.code}
+                {...(error.detail ? { detail: error.detail } : {})}
+                onRetry={reset}
+              />
+            )}
+            {result?.kind === "track" && <TrackResult key={result.track.id} track={result.track} />}
+            {result?.kind === "playlist" && (
+              <PlaylistResult key={result.playlist.id} playlist={result.playlist} />
+            )}
           </div>
         )}
 

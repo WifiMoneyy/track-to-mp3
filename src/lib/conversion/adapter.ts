@@ -1,20 +1,23 @@
-import type { Bitrate, NormalizedTrack } from "../media/types";
+import type { Bitrate, NormalizedTrack, YouTubeMatch } from "../media/types";
 import { sanitizeFilename } from "../media/parse";
 
-export type ConversionStage = "idle" | "preparing" | "converting" | "metadata" | "ready" | "failed";
+export type ConversionStage =
+  "idle" | "searching" | "choosing" | "preparing" | "queued" | "converting" | "ready" | "failed";
 
 export const STAGE_LABEL: Record<ConversionStage, string> = {
   idle: "Download MP3",
-  preparing: "Preparing",
-  converting: "Converting",
-  metadata: "Adding metadata",
+  searching: "Finding a matching recording…",
+  choosing: "Choose a recording",
+  preparing: "Starting conversion…",
+  queued: "Waiting for the converter…",
+  converting: "Converting to MP3…",
   ready: "Ready",
   failed: "Failed",
 };
 
 export interface ConversionUpdate {
   stage: ConversionStage;
-  progress: number; // 0-1
+  progress?: number; // 0–1 when measured
 }
 
 export interface ConversionResult {
@@ -30,17 +33,23 @@ export interface ConversionAdapter {
     track: NormalizedTrack,
     bitrate: Bitrate,
     onUpdate: (update: ConversionUpdate) => void,
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    choose: (matches: YouTubeMatch[]) => Promise<string>,
   ): Promise<ConversionResult>;
 }
 
-const wait = (ms: number, signal?: AbortSignal) =>
+const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(t);
-      reject(new DOMException("aborted", "AbortError"));
-    });
+    signal.throwIfAborted();
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
   });
 
 /**
@@ -54,7 +63,6 @@ const demoAdapter: ConversionAdapter = {
     const steps: Array<[ConversionStage, number, number]> = [
       ["preparing", 0.15, 450],
       ["converting", 0.75, 1400],
-      ["metadata", 0.95, 500],
       ["ready", 1, 250],
     ];
     for (const [stage, progress, ms] of steps) {
@@ -72,61 +80,46 @@ const MAX_WAIT_MS = 15 * 60 * 1000;
 
 const liveAdapter: ConversionAdapter = {
   mode: "live",
-  async convert(track, _bitrate, onUpdate, signal) {
-    const { prepareDownload, pollDownload } = await import("../media/download.functions");
-    onUpdate({ stage: "preparing", progress: 0.12 });
+  async convert(track, _bitrate, onUpdate, signal, choose) {
+    onUpdate({ stage: track.source === "spotify" ? "searching" : "preparing" });
+    const { prepareDownload, selectDownload, pollDownload } =
+      await import("../media/download.functions");
+    signal.throwIfAborted();
+
     const response = await prepareDownload({
-      data: {
-        url: track.sourceUrl,
-        title: track.title,
-        artist: track.artist,
-        duration: track.duration,
-        source: track.source,
-        album: track.album,
-        year: track.year,
-        artwork: track.artwork,
-      },
+      data: { url: track.sourceUrl, title: track.title, artist: track.artist },
+      signal,
     });
     if (!response.ok) throw new Error(response.code);
-
-    if (!("pending" in response)) {
-      onUpdate({ stage: "metadata", progress: 0.9 });
-      onUpdate({ stage: "ready", progress: 1 });
-      return { mode: "live", filename: response.filename, downloadUrl: response.downloadUrl };
+    let conversionId: string;
+    if (response.result.status === "choose") {
+      const videoId = await choose(response.result.matches);
+      onUpdate({ stage: "preparing" });
+      const selected = await selectDownload({
+        data: { choiceId: response.result.choiceId, videoId },
+        signal,
+      });
+      if (!selected.ok) throw new Error(selected.code);
+      conversionId = selected.conversionId;
+    } else {
+      conversionId = response.result.conversionId;
     }
 
-    // Long videos convert in the background, so we wait for the job to finish
-    // instead of dropping the request.
     const started = Date.now();
-    for (;;) {
-      const elapsed = Date.now() - started;
-      if (elapsed > MAX_WAIT_MS) throw new Error("conversion_failed");
-      onUpdate({ stage: "converting", progress: 0.2 + Math.min(0.65, elapsed / MAX_WAIT_MS) });
+    onUpdate({ stage: "queued" });
+    while (Date.now() - started < MAX_WAIT_MS) {
       await wait(POLL_MS, signal);
-      const status = await pollDownload({
-        data: {
-          runId: response.runId,
-          datasetId: response.datasetId,
-          filename: response.filename,
-          expected: response.expected ?? null,
-          title: track.title,
-          artist: track.artist,
-          source: track.source,
-          album: track.album,
-          year: track.year,
-          artwork: track.artwork,
-        },
-      });
-      if (!status.ok) throw new Error(status.code);
+      const response = await pollDownload({ data: { conversionId }, signal });
+      if (!response.ok) throw new Error(response.code);
+      const status = response.result;
       if (status.status === "ready") {
-        onUpdate({ stage: "metadata", progress: 0.9 });
-        onUpdate({ stage: "ready", progress: 1 });
         return { mode: "live", filename: status.filename, downloadUrl: status.downloadUrl };
       }
+      onUpdate({ stage: status.status === "queued" ? "queued" : "converting" });
     }
+    throw new Error("conversion_failed");
   },
 };
-
 
 export function adapterFor(track: NormalizedTrack): ConversionAdapter {
   return track.source === "spotify" || track.source === "youtube" ? liveAdapter : demoAdapter;

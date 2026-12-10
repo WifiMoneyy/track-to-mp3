@@ -2,7 +2,13 @@ import { Download, RotateCcw } from "lucide-react";
 
 import { useConversion } from "@/lib/conversion/useConversion";
 import { isDemoTrack } from "@/lib/conversion/adapter";
-import { ERROR_COPY, type Bitrate, type MediaErrorCode, type NormalizedTrack } from "@/lib/media/types";
+import {
+  ERROR_COPY,
+  type Bitrate,
+  type MediaErrorCode,
+  type NormalizedTrack,
+} from "@/lib/media/types";
+import { RecordingPicker } from "./RecordingPicker";
 import { ConversionProgress, SuccessCheck } from "./ConversionProgress";
 
 interface Props {
@@ -19,16 +25,14 @@ function failureText(code: string | null): string {
 
 export function DownloadButton({ track, bitrate, size = "md" }: Props) {
   const conversion = useConversion();
-  const busy = ["preparing", "converting", "metadata"].includes(conversion.stage);
+  const busy = ["searching", "preparing", "queued", "converting"].includes(conversion.stage);
   const done = conversion.stage === "ready";
   const failed = conversion.stage === "failed";
   const demo = isDemoTrack(track);
   const label = "Download MP3";
 
   const base =
-    size === "sm"
-      ? "h-8 px-3 text-[12px] rounded-[8px]"
-      : "h-10 px-4 text-[13.5px] rounded-[9px]";
+    size === "sm" ? "h-8 px-3 text-[12px] rounded-[8px]" : "h-10 px-4 text-[13.5px] rounded-[9px]";
 
   if (!track.downloadEligible) {
     return (
@@ -40,7 +44,17 @@ export function DownloadButton({ track, bitrate, size = "md" }: Props) {
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      {busy ? (
+      {conversion.choice ? (
+        <>
+          <span className="text-[12px] text-muted-foreground">Choose a recording</span>
+          <RecordingPicker
+            track={track}
+            matches={conversion.choice.matches}
+            onSelect={conversion.choice.select}
+            onCancel={conversion.reset}
+          />
+        </>
+      ) : busy ? (
         <ConversionProgress stage={conversion.stage} progress={conversion.progress} />
       ) : done ? (
         <div className="flex flex-col items-end gap-1">

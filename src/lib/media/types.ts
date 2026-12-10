@@ -5,6 +5,13 @@ export type Bitrate = 128 | 192 | 256 | 320;
 export const BITRATES: Bitrate[] = [128, 192, 256, 320];
 export const DEFAULT_BITRATE: Bitrate = 320;
 
+export interface YouTubeMatch {
+  videoId: string;
+  title: string;
+  channel: string;
+  durationSeconds: number;
+}
+
 export interface NormalizedTrack {
   id: string;
   title: string;
@@ -32,8 +39,7 @@ export interface NormalizedPlaylist {
 }
 
 export type AnalyzeResult =
-  | { kind: "track"; track: NormalizedTrack }
-  | { kind: "playlist"; playlist: NormalizedPlaylist };
+  { kind: "track"; track: NormalizedTrack } | { kind: "playlist"; playlist: NormalizedPlaylist };
 
 export type MediaErrorCode =
   | "invalid_url"
@@ -94,7 +100,7 @@ export const ERROR_COPY: Record<MediaErrorCode, { title: string; body: string }>
   },
   no_match: {
     title: "We couldn't find a matching version of this song.",
-    body: "Nothing we found matches the exact length of this track, so we won't hand you the wrong song. Try another link.",
+    body: "Try a direct YouTube link for a recording you have permission to download.",
   },
   audio_not_found: {
     title: "This song isn't available to convert.",

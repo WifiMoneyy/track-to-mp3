@@ -275,3 +275,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes conversion-sweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}

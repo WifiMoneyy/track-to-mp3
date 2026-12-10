@@ -43,6 +43,7 @@ Use Node.js 24 and npm. Create and fill .env as above.
 ```sh
 npm ci
 node --env-file=.env ./node_modules/vite/bin/vite.js dev
+npm test
 npm run lint
 npm run build
 node --env-file=.env .output/server/index.mjs
@@ -52,7 +53,8 @@ Nitro serves the production build on port 3000 by default. Stop the development 
 
 ## Provider and deployment limits
 
-- A usable Apify token needs access to the Spotify resolver and the YouTube search and download actors. Actor availability, output formats, and usage costs are controlled by Apify and its actor publishers.
+- A usable Apify token needs access to the YouTube search and download actors. Actor availability, output formats, and usage costs are controlled by Apify and its actor publishers.
 - Spotify playlist and album metadata depend on the Spotify Web API access granted to your developer app. YouTube playlist enumeration and arbitrary URL conversion are unavailable.
-- MP3 encoding is handled by the configured actors. The bitrate picker does not currently control actor output.
-- Deploy one app instance. Download links expire after 30 minutes and are stored in memory, so restarting the service clears them.
+- Spotify conversions use Spotify track metadata to search YouTube. A sole close match from the artist’s Topic channel can start automatically. Multiple plausible matches and single matches with weaker evidence require confirmation. When there is no plausible match, use a direct YouTube link for audio you have permission to download.
+- The YouTube download actor chooses the MP3 bitrate. Its current input schema has video resolution and output format settings, with no audio bitrate setting.
+- Deploy one app instance. Match choices, running conversions, and download links are kept in memory and expire after 30 minutes. Restarting the service clears them.

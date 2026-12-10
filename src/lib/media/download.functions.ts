@@ -3,34 +3,12 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { parseLink, sanitizeFilename } from "./parse";
-import { MediaError, type MediaErrorCode } from "./types";
-
-export type DownloadResponse =
-  | { ok: true; downloadUrl: string; filename: string }
-  | {
-      ok: true;
-      pending: true;
-      runId: string;
-      datasetId: string;
-      filename: string;
-      expected?: number;
-    }
-  | { ok: false; code: MediaErrorCode };
-
-export type PollResponse =
-  | { ok: true; status: "running" }
-  | { ok: true; status: "ready"; downloadUrl: string; filename: string }
-  | { ok: false; code: MediaErrorCode };
+import { MediaError, type YouTubeMatch } from "./types";
 
 const inputSchema = z.object({
   url: z.string().min(1).max(2048),
   title: z.string().min(1).max(300),
   artist: z.string().min(1).max(300),
-  duration: z.number().int().positive().max(36_000).nullable().optional(),
-  source: z.enum(["spotify", "youtube", "direct"]).optional(),
-  album: z.string().max(300).nullable().optional(),
-  year: z.number().int().min(1000).max(9999).nullable().optional(),
-  artwork: z.string().url().max(2048).nullable().optional(),
 });
 
 // Conversion is far more expensive than analysis, so it gets a tighter limit.
@@ -38,130 +16,94 @@ const hits = new Map<string, number[]>();
 const WINDOW_MS = 60_000;
 const MAX_PER_WINDOW = 10;
 
-function rateLimited(key: string): boolean {
+function rateLimited(): boolean {
+  const ip =
+    getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for") ?? "anonymous";
   const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= MAX_PER_WINDOW) return true;
   recent.push(now);
-  hits.set(key, recent);
+  hits.set(ip, recent);
   if (hits.size > 5000) hits.clear();
-  return recent.length > MAX_PER_WINDOW;
+  return false;
 }
 
-interface DownloadMetadata {
-  source?: "spotify" | "youtube" | "direct" | undefined;
-  album?: string | null | undefined;
-  year?: number | null | undefined;
-  artwork?: string | null | undefined;
-}
+type StartResult =
+  | { status: "queued"; conversionId: string }
+  | { status: "choose"; choiceId: string; matches: YouTubeMatch[] };
 
-async function downloadUrl(
-  src: string,
-  filename: string,
-  title: string,
-  artist: string,
-  metadata: DownloadMetadata,
-): Promise<string> {
-  const { registerAudioDownload } = await import("./audio-downloads.server");
-  return registerAudioDownload({
-    src,
-    filename,
-    ...(metadata.source === "spotify"
-      ? { title, artist, album: metadata.album, year: metadata.year, artwork: metadata.artwork }
-      : {}),
-  });
+function failure(error: unknown) {
+  if (error instanceof MediaError) return { ok: false as const, code: error.code };
+  console.error("Unexpected conversion error");
+  return { ok: false as const, code: "conversion_failed" as const };
 }
 
 export const prepareDownload = createServerFn({ method: "POST" })
   .validator((data: unknown) => inputSchema.parse(data))
-  .handler(async ({ data }): Promise<DownloadResponse> => {
-    const ip =
-      getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for") ?? "anonymous";
-    if (rateLimited(ip)) return { ok: false, code: "rate_limited" };
-
+  .handler(async ({ data }) => {
+    if (rateLimited()) return failure(new MediaError("rate_limited"));
     const link = parseLink(data.url);
-    if (!link) return { ok: false, code: "not_downloadable" };
-    const filename = sanitizeFilename(data.artist, data.title);
+    if (!link) return failure(new MediaError("not_downloadable"));
 
     try {
-      const { findYouTubeMatch, startYouTubeDownload } = await import("./youtube.server");
+      const { offerMatches, queueConversion, queueSpotifyMatch } =
+        await import("./conversion-sessions.server");
+      let result: StartResult;
+      if (link.source === "youtube" && link.type === "video") {
+        const conversionId = await queueConversion(
+          link.id,
+          sanitizeFilename(data.artist, data.title),
+        );
+        result = { status: "queued", conversionId };
+      } else if (link.source === "spotify" && link.type === "track") {
+        const { getSpotifyRecording } = await import("./providers.server");
+        const { findYouTubeMatches } = await import("./youtube.server");
+        const { track, artists } = await getSpotifyRecording(link.id);
+        if (!track.downloadEligible) throw new MediaError("not_downloadable");
+        if (!track.duration || !artists.length) throw new MediaError("no_match");
 
-      // A YouTube link already names the exact video, so no search is needed.
-      if (link.source === "youtube" && (link.type === "video" || link.type === "track")) {
-        const job = await startYouTubeDownload(link.id);
-        return { ok: true, pending: true, ...job, filename };
-      }
-
-      if (link.source !== "spotify" || link.type !== "track") {
-        return { ok: false, code: "not_downloadable" };
-      }
-
-      // Spotify identifies the song; the audio comes from a matching YouTube
-      // upload, confirmed by duration so we never return a different song.
-      if (data.duration) {
-        try {
-          const match = await findYouTubeMatch(data.title, data.artist, data.duration);
-          const job = await startYouTubeDownload(match.videoId);
-          return { ok: true, pending: true, ...job, filename, expected: data.duration };
-        } catch (error) {
-          // A genuine mismatch is final; a failing service falls back below.
-          if (error instanceof MediaError && error.code === "no_match") {
-            return { ok: false, code: "no_match" };
-          }
-          console.error("YouTube match failed, falling back", error);
+        const { matches, automatic } = await findYouTubeMatches({
+          title: track.title,
+          artists,
+          duration: track.duration,
+          album: track.album,
+        });
+        if (!matches.length) throw new MediaError("no_match");
+        if (automatic) {
+          result = { status: "queued", conversionId: await queueSpotifyMatch(track, automatic) };
+        } else {
+          result = { status: "choose", choiceId: offerMatches(track, matches), matches };
         }
+      } else {
+        throw new MediaError("not_downloadable");
       }
-
-      const { resolveSpotifyAudio } = await import("./apify.server");
-      const audio = await resolveSpotifyAudio(`https://open.spotify.com/track/${link.id}`);
-      return {
-        ok: true,
-        downloadUrl: await downloadUrl(audio.url, filename, data.title, data.artist, data),
-        filename,
-      };
+      return { ok: true as const, result };
     } catch (error) {
-      if (error instanceof MediaError) return { ok: false, code: error.code };
-      console.error("prepareDownload failed", error);
-      return { ok: false, code: "conversion_failed" };
+      return failure(error);
     }
   });
 
-const pollSchema = z.object({
-  runId: z.string().regex(/^[a-zA-Z0-9]{1,40}$/),
-  datasetId: z.string().regex(/^[a-zA-Z0-9]{1,40}$/),
-  filename: z.string().min(1).max(300),
-  expected: z.number().int().positive().max(36_000).nullable().optional(),
-  title: z.string().min(1).max(300),
-  artist: z.string().min(1).max(300),
-  source: z.enum(["spotify", "youtube", "direct"]).optional(),
-  album: z.string().max(300).nullable().optional(),
-  year: z.number().int().min(1000).max(9999).nullable().optional(),
-  artwork: z.string().url().max(2048).nullable().optional(),
-});
+export const selectDownload = createServerFn({ method: "POST" })
+  .validator((data: unknown) =>
+    z.object({ choiceId: z.uuid(), videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    if (rateLimited()) return failure(new MediaError("rate_limited"));
+    try {
+      const { chooseMatch } = await import("./conversion-sessions.server");
+      return { ok: true as const, conversionId: await chooseMatch(data.choiceId, data.videoId) };
+    } catch (error) {
+      return failure(error);
+    }
+  });
 
 export const pollDownload = createServerFn({ method: "POST" })
-  .validator((data: unknown) => pollSchema.parse(data))
-  .handler(async ({ data }): Promise<PollResponse> => {
+  .validator((data: unknown) => z.object({ conversionId: z.uuid() }).parse(data))
+  .handler(async ({ data }) => {
     try {
-      const { checkYouTubeDownload, DURATION_TOLERANCE_S } = await import("./youtube.server");
-      const state = await checkYouTubeDownload({ runId: data.runId, datasetId: data.datasetId });
-      if (state.status === "running") return { ok: true, status: "running" };
-      const { audio } = state;
-      if (
-        data.expected &&
-        audio.durationSeconds !== null &&
-        Math.abs(audio.durationSeconds - data.expected) > DURATION_TOLERANCE_S
-      ) {
-        return { ok: false, code: "no_match" };
-      }
-      return {
-        ok: true,
-        status: "ready",
-        downloadUrl: await downloadUrl(audio.url, data.filename, data.title, data.artist, data),
-        filename: data.filename,
-      };
+      const { pollConversion } = await import("./conversion-sessions.server");
+      return { ok: true as const, result: await pollConversion(data.conversionId) };
     } catch (error) {
-      if (error instanceof MediaError) return { ok: false, code: error.code };
-      console.error("pollDownload failed", error);
-      return { ok: false, code: "conversion_failed" };
+      return failure(error);
     }
   });

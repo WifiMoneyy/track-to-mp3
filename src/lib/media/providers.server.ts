@@ -167,10 +167,15 @@ function toSpotifyTrack(t: STrack): NormalizedTrack | null {
   };
 }
 
-async function spotifyTrack(id: string): Promise<AnalyzeResult> {
+export async function getSpotifyRecording(id: string) {
   const data = await spotifyFetch<STrack>(`/tracks/${encodeURIComponent(id)}`);
   const track = toSpotifyTrack(data);
   if (!track) throw new MediaError("unavailable");
+  return { track, artists: data.artists?.map(({ name }) => name ?? "").filter(Boolean) ?? [] };
+}
+
+async function spotifyTrack(id: string): Promise<AnalyzeResult> {
+  const { track } = await getSpotifyRecording(id);
   return { kind: "track", track };
 }
 

@@ -1,41 +1,65 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { adapterFor, type ConversionResult, type ConversionStage } from "./adapter";
-import type { Bitrate, NormalizedTrack } from "../media/types";
+import type { Bitrate, NormalizedTrack, YouTubeMatch } from "../media/types";
 
-export interface ConversionState {
+interface ConversionState {
   stage: ConversionStage;
-  progress: number;
+  progress?: number | undefined;
   result: ConversionResult | null;
   error: string | null;
+  choice?: { matches: YouTubeMatch[]; select: (videoId: string) => void };
 }
 
-const initial: ConversionState = { stage: "idle", progress: 0, result: null, error: null };
+const initial: ConversionState = { stage: "idle", result: null, error: null };
 
 export function useConversion() {
   const [state, setState] = useState<ConversionState>(initial);
   const abortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const start = useCallback(async (track: NormalizedTrack, bitrate: Bitrate) => {
     abortRef.current?.abort();
     const controller = new AbortController();
+    const { signal } = controller;
     abortRef.current = controller;
-    setState({ ...initial, stage: "preparing" });
+    setState({ ...initial, stage: track.source === "spotify" ? "searching" : "preparing" });
     try {
       const result = await adapterFor(track).convert(
         track,
         bitrate,
-        (u) => setState((s) => ({ ...s, stage: u.stage, progress: u.progress })),
-        controller.signal,
+        (update) => {
+          if (!signal.aborted)
+            setState({ ...initial, stage: update.stage, progress: update.progress });
+        },
+        signal,
+        (matches) =>
+          new Promise<string>((resolve, reject) => {
+            signal.throwIfAborted();
+            const abort = () => reject(signal.reason);
+            signal.addEventListener("abort", abort, { once: true });
+            setState({
+              ...initial,
+              stage: "choosing",
+              choice: {
+                matches,
+                select(videoId) {
+                  if (signal.aborted) return;
+                  signal.removeEventListener("abort", abort);
+                  resolve(videoId);
+                },
+              },
+            });
+          }),
       );
-      setState({ stage: "ready", progress: 1, result, error: null });
+      if (!signal.aborted) setState({ ...initial, stage: "ready", progress: 1, result });
     } catch (error) {
-      if ((error as Error)?.name === "AbortError") return;
+      if (signal.aborted) return;
       setState({
+        ...initial,
         stage: "failed",
-        progress: 0,
-        result: null,
-        error: (error as Error)?.message || "conversion_failed",
+        error: error instanceof Error ? error.message : "conversion_failed",
       });
     }
   }, []);
